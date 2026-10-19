@@ -1,0 +1,7 @@
+torch
+torchvision
+transformers>=4.56
+gradio
+pillow
+matplotlib
+pillow-heif
