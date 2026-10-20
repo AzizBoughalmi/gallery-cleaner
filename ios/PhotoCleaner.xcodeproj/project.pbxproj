@@ -7,8 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		17750518AB5801BA95B9A6A0 /* Aesthetic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A8036866A10FAC402B72846 /* Aesthetic.swift */; };
 		3689AD47914ADE06D84592CC /* LibraryScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5ADBD26BFF2A32F5CAC1E41 /* LibraryScanner.swift */; };
 		5E2D6DD670541FEA80349D49 /* PhotoCleanerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E26A0BFAD658E0CCA90EA95 /* PhotoCleanerApp.swift */; };
+		7B55F936B183E46869D93C03 /* AestheticHead.bin in Resources */ = {isa = PBXBuildFile; fileRef = 7401D74D0DE308ABFA617729 /* AestheticHead.bin */; };
 		B6FDFF42EC281144AED17C8E /* Grouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = E396BC5CB485A5C82158DE3E /* Grouping.swift */; };
 		C43F9C2D2834AD6E1F5653FF /* Similarity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8923A3B5BE170AC1A4B27DD2 /* Similarity.swift */; };
 		D010B301A541E36F8AF8657E /* ScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27FA50368142493619308576 /* ScanView.swift */; };
@@ -19,8 +21,10 @@
 /* Begin PBXFileReference section */
 		27FA50368142493619308576 /* ScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanView.swift; sourceTree = "<group>"; };
 		33AF6734F1AE099B9D7A8B7A /* DINOv2Small.mlpackage */ = {isa = PBXFileReference; path = DINOv2Small.mlpackage; sourceTree = "<group>"; };
+		3A8036866A10FAC402B72846 /* Aesthetic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aesthetic.swift; sourceTree = "<group>"; };
 		492F1B172D6392170B3BD6FF /* PhotoCleaner.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PhotoCleaner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6E26A0BFAD658E0CCA90EA95 /* PhotoCleanerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCleanerApp.swift; sourceTree = "<group>"; };
+		7401D74D0DE308ABFA617729 /* AestheticHead.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = AestheticHead.bin; sourceTree = "<group>"; };
 		8923A3B5BE170AC1A4B27DD2 /* Similarity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Similarity.swift; sourceTree = "<group>"; };
 		9AFAE6E2996586BB3D036D9A /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A5ADBD26BFF2A32F5CAC1E41 /* LibraryScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryScanner.swift; sourceTree = "<group>"; };
@@ -48,6 +52,8 @@
 		8F0A8316404CCCA6DF1CA068 /* PhotoCleaner */ = {
 			isa = PBXGroup;
 			children = (
+				3A8036866A10FAC402B72846 /* Aesthetic.swift */,
+				7401D74D0DE308ABFA617729 /* AestheticHead.bin */,
 				9AFAE6E2996586BB3D036D9A /* ContentView.swift */,
 				33AF6734F1AE099B9D7A8B7A /* DINOv2Small.mlpackage */,
 				E396BC5CB485A5C82158DE3E /* Grouping.swift */,
@@ -68,6 +74,7 @@
 			buildConfigurationList = A9541318FE0C509F393D91E2 /* Build configuration list for PBXNativeTarget "PhotoCleaner" */;
 			buildPhases = (
 				EA6B22D7EBDCBECF5DCC0B2B /* Sources */,
+				C21600E35081892B61446F52 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -113,11 +120,23 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		C21600E35081892B61446F52 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B55F936B183E46869D93C03 /* AestheticHead.bin in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		EA6B22D7EBDCBECF5DCC0B2B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				17750518AB5801BA95B9A6A0 /* Aesthetic.swift in Sources */,
 				E4856AEB2F43FFBC3C2AFBC3 /* ContentView.swift in Sources */,
 				F2D0C2EAEA9A96B8867341AC /* DINOv2Small.mlpackage in Sources */,
 				B6FDFF42EC281144AED17C8E /* Grouping.swift in Sources */,

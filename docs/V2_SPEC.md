@@ -46,7 +46,7 @@ For each asset not already in the cache:
 1. Request a thumbnail with `PHImageManager` (target ~224 px, `isNetworkAccessAllowed = false`). If no local thumbnail exists, retry once with network access allowed. If that fails too, count the asset as **skipped** and show the count at the end.
 2. Square-resize to 224×224, as in v1, so scores match the prototype.
 3. Run DINOv2-small and keep the **CLS** output (384 floats). The patch output isn't needed for scanning.
-4. Compute a **sharpness** score on the thumbnail (variance of the Laplacian). It's used to suggest which photo to keep.
+4. Compute an **aesthetic** score from the raw CLS with a small MLP head (`AestheticHead`, see § 6). It's used to suggest which photo to keep.
 
 Cost: ~10–20 ms per photo on the Neural Engine, so ~3–6 min for 20,000 photos. Embedding is the slow step. Everything after it takes seconds.
 
@@ -55,7 +55,7 @@ Cost: ~10–20 ms per photo on the Neural Engine, so ~3–6 min for 20,000 photo
 One file in Application Support, keyed by `PHAsset.localIdentifier`:
 
 ```
-localIdentifier → { modificationDate, cls: [Float16 × 384], sharpness: Float }
+localIdentifier → { modificationDate, cls: [Float16 × 384], aesthetic: Float }
 ```
 
 About 800 bytes per photo, so ~16 MB for 20,000 photos.
@@ -87,9 +87,11 @@ In each group, one photo is suggested as the keeper. Rules, in order:
 1. The user marked it as a favorite (`isFavorite`).
 2. It was edited (`hasAdjustments`).
 3. It's the burst photo the user picked (`burstSelectionTypes` contains `.userPick`).
-4. Highest sharpness.
+4. Highest aesthetic score.
 5. Highest resolution (`pixelWidth × pixelHeight`).
 6. Most recent.
+
+The aesthetic score comes from [`grantmwilkinson/dinov2-small-mlphead-aesthetic`](https://huggingface.co/grantmwilkinson/dinov2-small-mlphead-aesthetic), an MLP (384→256→1, 400 KB) trained on the frozen dinov2-small CLS token. It reuses the CLS the scan already computes, so it costs nothing extra. **This is the user's choice** (2026-10-20), made after looking at the results of [`explo/dinov2_aesthetic`](../explo/dinov2_aesthetic/), even though it agrees with sharpness or TOPIQ only a bit more often than chance and favours some content (landscapes) over other (people indoors). It replaced the variance of the Laplacian (sharpness), which is no longer computed. The score has no fixed scale: only compare photos with each other.
 
 The other photos in the group are pre-selected as "to delete". The user can change the keeper or keep several. Selection is only stored here. Deleting is v3.
 

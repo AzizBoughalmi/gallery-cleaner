@@ -160,9 +160,11 @@ struct ScanProgress {
 /// Embeds every asset in the range (reusing the cache) and returns them date-sorted, or nil if cancelled.
 private func scanLibrary(range: ClosedRange<Date>?, report: (ScanProgress) -> Void) -> (items: [ScanItem], skipped: Int)? {
     let model: SimilarityModel
+    let head: AestheticHead
     do {
         // No GPU: iOS doesn't allow it in the background (Neural Engine and CPU are fine).
         model = try SimilarityModel(computeUnits: .cpuAndNeuralEngine)
+        head = try AestheticHead()
     } catch {
         report(ScanProgress(done: 0, total: 0, skipped: 0, error: error.localizedDescription))
         return nil
@@ -191,7 +193,7 @@ private func scanLibrary(range: ClosedRange<Date>?, report: (ScanProgress) -> Vo
         autoreleasepool {
             var entry = cache.entry(for: asset)
             if entry == nil, let image = thumbnail(asset), let e = try? model.embed(image) {
-                entry = CachedEmbedding(modified: asset.modificationDate, cls: normalize(e.cls), sharpness: sharpness(image))
+                entry = CachedEmbedding(modified: asset.modificationDate, cls: normalize(e.cls), aesthetic: head.score(e.cls))
                 cache.set(entry!, for: asset.localIdentifier)
                 embedded += 1
                 if embedded % 500 == 0 { cache.save() }
@@ -201,7 +203,7 @@ private func scanLibrary(range: ClosedRange<Date>?, report: (ScanProgress) -> Vo
                 id: asset.localIdentifier,
                 date: asset.creationDate ?? asset.modificationDate ?? .distantPast,
                 cls: entry.vector,
-                sharpness: entry.sharpness,
+                aesthetic: entry.aesthetic!,
                 isFavorite: asset.isFavorite,
                 isEdited: asset.hasAdjustments,
                 isBurstPick: asset.burstSelectionTypes.contains(.userPick),
@@ -253,44 +255,17 @@ private func normalize(_ v: [Float]) -> [Float] {
     return vDSP.divide(v, norm)
 }
 
-/// Variance of the Laplacian on a 224×224 grayscale version: higher = sharper.
-/// Only meaningful to compare photos of the same group (same scene, same thumbnail size).
-private func sharpness(_ image: CGImage) -> Float {
-    let side = 224
-    var gray = [UInt8](repeating: 0, count: side * side)
-    let drawn = gray.withUnsafeMutableBytes { buffer -> Bool in
-        guard let ctx = CGContext(
-            data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
-            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-        return true
-    }
-    guard drawn else { return 0 }
-
-    var laplacian = [Float]()
-    laplacian.reserveCapacity((side - 2) * (side - 2))
-    for y in 1..<side - 1 {
-        for x in 1..<side - 1 {
-            let c = y * side + x
-            let sum = Float(gray[c - 1]) + Float(gray[c + 1]) + Float(gray[c - side]) + Float(gray[c + side])
-            laplacian.append(sum - 4 * Float(gray[c]))
-        }
-    }
-    let mean = vDSP.mean(laplacian)
-    return vDSP.meanSquare(laplacian) - mean * mean
-}
-
 // MARK: - Embedding cache
 
 struct CachedEmbedding: Codable {
     var modified: Date?  // PHAsset.modificationDate when embedded: a change means the photo was edited
     var cls: Data        // L2-normalized CLS embedding as Float16
-    var sharpness: Float
+    var aesthetic: Float?  // AestheticHead score of the raw CLS; nil in caches written before it existed
 
-    init(modified: Date?, cls: [Float], sharpness: Float) {
+    init(modified: Date?, cls: [Float], aesthetic: Float) {
         self.modified = modified
         self.cls = cls.map { Float16($0) }.withUnsafeBufferPointer { Data(buffer: $0) }
-        self.sharpness = sharpness
+        self.aesthetic = aesthetic
     }
 
     var vector: [Float] {
@@ -313,8 +288,9 @@ private final class EmbeddingCache {
         }
     }
 
+    /// nil if the photo was edited since, or the entry has no aesthetic score yet (it gets re-embedded).
     func entry(for asset: PHAsset) -> CachedEmbedding? {
-        guard let e = entries[asset.localIdentifier], e.modified == asset.modificationDate else { return nil }
+        guard let e = entries[asset.localIdentifier], e.modified == asset.modificationDate, e.aesthetic != nil else { return nil }
         return e
     }
 

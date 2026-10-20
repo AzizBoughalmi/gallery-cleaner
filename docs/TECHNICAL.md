@@ -54,13 +54,17 @@ Everything runs on the device. The app makes no network calls.
 
 Implements [V2_SPEC.md](V2_SPEC.md) steps 1–3.
 - `LibraryScanner` (main actor, `ObservableObject`) asks for `.readWrite` photo access, runs `scanLibrary()` in a detached task, and publishes progress and the resulting `items: [ScanItem]`.
-- `scanLibrary()` fetches every asset in the date range (hidden photos and all burst frames included), gets a ~224px thumbnail from `PHImageManager` (local first, network as fallback), embeds it, and computes a sharpness score (variance of the Laplacian). It uses its own model instance with `computeUnits = .cpuAndNeuralEngine`, because iOS doesn't allow GPU work in the background.
-- `EmbeddingCache`: a binary plist at `Application Support/embeddings.plist`, keyed by `localIdentifier`, with Float16 CLS vectors. An entry is reused while the asset's `modificationDate` is unchanged. The cache is saved every 500 new embeddings and at the end. Entries for deleted photos are pruned after a full scan.
+- `scanLibrary()` fetches every asset in the date range (hidden photos and all burst frames included), gets a ~224px thumbnail from `PHImageManager` (local first, network as fallback), embeds it, and scores the raw CLS with `AestheticHead` (see below). It uses its own model instance with `computeUnits = .cpuAndNeuralEngine`, because iOS doesn't allow GPU work in the background.
+- `EmbeddingCache`: a binary plist at `Application Support/embeddings.plist`, keyed by `localIdentifier`, with Float16 CLS vectors and the aesthetic score. An entry is reused while the asset's `modificationDate` is unchanged and it has an aesthetic score (entries from older caches get re-embedded once). The cache is saved every 500 new embeddings and at the end. Entries for deleted photos are pruned after a full scan.
 - Background: on iOS 26+ it submits a `BGContinuedProcessingTask` (identifier `<bundle id>.scan.<uuid>`, allowed by `BGTaskSchedulerPermittedIdentifiers` in `Info.plist`), which mirrors the progress in the system UI. Otherwise, or if the system refuses it, `beginBackgroundTask` gives ~30 s. When that time runs out the scan is cancelled and restarts automatically when the app comes back to the foreground. Cached photos are skipped, so it continues where it stopped.
+
+### `ios/PhotoCleaner/Aesthetic.swift`: keeper score
+
+`AestheticHead` runs the MLP of [`grantmwilkinson/dinov2-small-mlphead-aesthetic`](https://huggingface.co/grantmwilkinson/dinov2-small-mlphead-aesthetic) (`Linear(384→256) → GELU → Linear(256→1)`) on the model's raw `cls` output, with `vDSP_mmul`. Weights are in `AestheticHead.bin` (raw float32, 386 KB), written by `.venv/bin/python export_aesthetic_head.py`. The head isn't part of the Core ML model, so the model's I/O contract is unchanged. Checked against PyTorch on 5 photos: same scores to 4 decimals. Choice and findings: [`explo/dinov2_aesthetic`](../explo/dinov2_aesthetic/).
 
 ### `ios/PhotoCleaner/Grouping.swift`: v2 grouping
 
-Pure logic, no UIKit or PhotoKit. `groupSimilar(items, threshold, window)` walks the date-sorted items and does complete-linkage grouping inside the time window. `suggestedKeeper()` applies the keeper rules (favorite, edited, burst pick, sharpness, resolution, date). It compiles on macOS on its own, for quick tests with synthetic vectors.
+Pure logic, no UIKit or PhotoKit. `groupSimilar(items, threshold, window)` walks the date-sorted items and does complete-linkage grouping inside the time window. `suggestedKeeper()` applies the keeper rules (favorite, edited, burst pick, aesthetic score, resolution, date). It compiles on macOS on its own, for quick tests with synthetic vectors.
 
 ### `ios/PhotoCleaner/ScanView.swift`: v2 UI
 

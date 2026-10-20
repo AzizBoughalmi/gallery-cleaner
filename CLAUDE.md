@@ -30,6 +30,7 @@ Always use `.venv/bin/python` (Python 3.14, torch with MPS on Apple Silicon). No
 
 - **DINOv2, not DINOv3.** DINOv3 weights are gated on Hugging Face; the user chose DINOv2 (ungated, no login). Don't switch back unless asked. Models load via `transformers.AutoModel`, so any HF id or local path typed into the model dropdown works.
 - Three scores: CLS cosine (main/global), mean-pooled patch cosine, and patch matching (mean of each patch's best-match cosine, averaged over both directions). Heatmaps show per-patch best-match similarity on a fixed [-1, 1] → colormap scale so images are comparable.
+- **Keeper = aesthetic head** (user's choice, 2026-10-20). In a group, the suggested photo to keep is the one with the best score from `grantmwilkinson/dinov2-small-mlphead-aesthetic`, an MLP on the dinov2-small CLS (after favorite / edited / burst pick). It replaced Laplacian sharpness. Weights for the app: `.venv/bin/python export_aesthetic_head.py` → `ios/PhotoCleaner/AestheticHead.bin`. The head needs the **raw** CLS (`pooler_output`), not the L2-normalized one. See `explo/dinov2_aesthetic`.
 - Preprocessing is done by hand (square resize to a multiple of the patch size, ImageNet normalization) rather than with `AutoImageProcessor`, so the patch grid is predictable.
 
 ## Gotchas

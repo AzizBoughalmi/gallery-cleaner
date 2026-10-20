@@ -8,7 +8,7 @@ struct ScanItem {
     let id: String           // PHAsset.localIdentifier
     let date: Date           // creationDate (or modificationDate if missing)
     let cls: [Float]         // L2-normalized CLS embedding, so cosine = dot product
-    let sharpness: Float     // variance of the Laplacian on the 224px thumbnail
+    let aesthetic: Float     // AestheticHead score: higher = better looking (only meaningful within a group)
     let isFavorite: Bool
     let isEdited: Bool
     let isBurstPick: Bool    // the frame the user picked in a burst
@@ -64,11 +64,11 @@ func groupSimilar(_ items: [ScanItem], threshold: Float, window: TimeInterval) -
         .sorted { items[$0.members[0]].date > items[$1.members[0]].date }
 }
 
-/// Keeper rules, in order: favorite, edited, burst pick, sharpest, highest resolution, most recent.
+/// Keeper rules, in order: favorite, edited, burst pick, best aesthetic score, highest resolution, most recent.
 func suggestedKeeper(_ members: [Int], _ items: [ScanItem]) -> Int {
     func rank(_ i: Int) -> (Int, Int, Int, Float, Int, Date) {
         let p = items[i]
-        return (p.isFavorite ? 1 : 0, p.isEdited ? 1 : 0, p.isBurstPick ? 1 : 0, p.sharpness, p.pixels, p.date)
+        return (p.isFavorite ? 1 : 0, p.isEdited ? 1 : 0, p.isBurstPick ? 1 : 0, p.aesthetic, p.pixels, p.date)
     }
     return members.max { rank($0) < rank($1) }!
 }
