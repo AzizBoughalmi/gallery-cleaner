@@ -19,6 +19,15 @@ Always use `.venv/bin/python` (Python 3.14, torch with MPS on Apple Silicon). No
 - `export_coreml.py` builds `ios/PhotoCleaner/DINOv2Small.mlpackage` and checks it against PyTorch. Run it with `.venv-export/bin/python` (Python 3.12; coremltools has no 3.14 wheels), **not** `.venv`.
 - Model I/O contract: input `image` (RGB 224×224), outputs `cls` (1,384) and `patches` (1,256,384), float32. Normalization is inside the model.
 - Type-check Swift without Xcode: see "Verifying changes" in `docs/TECHNICAL.md`.
+- **No iPhone at hand** (no cable, phone not reachable, or iOS platform not downloaded): build and run it as a Mac Catalyst app. It scans the Mac's Photos library, which is the iPhone's library if iCloud Photos is on. Build from a copy so `ios/` stays iPhone-only, and keep `ios/project.yml` unchanged:
+  ```bash
+  S=<scratchpad>/macapp; rm -rf $S && mkdir -p $S && cp -R ios/project.yml ios/PhotoCleaner $S && cd $S
+  sed -i '' 's/        SWIFT_VERSION: "5.0"/        SWIFT_VERSION: "5.0"\n        SUPPORTS_MACCATALYST: YES\n        CODE_SIGN_IDENTITY: "-"\n        CODE_SIGN_STYLE: Manual/; /CODE_SIGN_STYLE: Automatic/d' project.yml
+  xcodegen && DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild -project PhotoCleaner.xcodeproj \
+    -scheme PhotoCleaner -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath $S/build build
+  open $S/build/Build/Products/Debug-maccatalyst/PhotoCleaner.app
+  ```
+  `xcode-select` points to the Command Line Tools, hence `DEVELOPER_DIR`. Passing `SUPPORTS_MACCATALYST=YES` on the xcodebuild command line doesn't work: Xcode rejects the destination before it applies overrides. The Mac build doesn't cover background scanning (the iOS 26 code is excluded on Catalyst), phone speed, or the phone layout.
 
 ## Layout
 
