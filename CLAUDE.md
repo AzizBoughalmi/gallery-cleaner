@@ -24,6 +24,7 @@ Always use `.venv/bin/python` (Python 3.14, torch with MPS on Apple Silicon). No
 
 - `similarity.py` — all model/scoring logic, no UI imports. Public API: `embed(image, model_name, resolution)` → `Embedding(cls, patches)`; `compare(img_a, img_b, model_name, resolution)` → `Comparison`. Usable from scripts/notebooks.
 - `app.py` — Gradio Blocks UI only: inputs, `run()` handler, heatmap `overlay()`.
+- `explo/` — one folder per experiment that validates a decision (Mac only, not the phone). Each has a README (question, how to run, findings, decision), its own `.venv` if it needs extra packages, and a git-ignored `out/`. Index in `explo/README.md`.
 
 ## Decisions
 

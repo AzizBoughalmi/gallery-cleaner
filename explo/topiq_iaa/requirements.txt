@@ -1,0 +1,3 @@
+pyiqa==0.1.16
+pillow-heif
+transformers
