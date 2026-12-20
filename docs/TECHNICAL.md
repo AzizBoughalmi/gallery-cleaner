@@ -56,7 +56,7 @@ Implements [V2_SPEC.md](V2_SPEC.md) steps 1–3.
 - `LibraryScanner` (main actor, `ObservableObject`) asks for `.readWrite` photo access, runs `scanLibrary()` in a detached task, and publishes progress and the resulting `items: [ScanItem]`.
 - `scanLibrary()` fetches every asset in the date range (hidden photos and all burst frames included), gets a ~224px thumbnail from `PHImageManager` (local first, network as fallback), embeds it, and scores the raw CLS with `AestheticHead` (see below). It uses its own model instance with `computeUnits = .cpuAndNeuralEngine`, because iOS doesn't allow GPU work in the background.
 - `EmbeddingCache`: a binary plist at `Application Support/embeddings.plist`, keyed by `localIdentifier`, with Float16 CLS vectors and the aesthetic score. An entry is reused while the asset's `modificationDate` is unchanged and it has an aesthetic score (entries from older caches get re-embedded once). The cache is saved every 500 new embeddings and at the end. Entries for deleted photos are pruned after a full scan.
-- Background: on iOS 26+ it submits a `BGContinuedProcessingTask` (identifier `<bundle id>.scan.<uuid>`, allowed by `BGTaskSchedulerPermittedIdentifiers` in `Info.plist`), which mirrors the progress in the system UI. Otherwise, or if the system refuses it, `beginBackgroundTask` gives ~30 s. When that time runs out the scan is cancelled and restarts automatically when the app comes back to the foreground. Cached photos are skipped, so it continues where it stopped.
+- Background: every scan takes a `beginBackgroundTask` (~30 s). On iOS 26+ it also submits a `BGContinuedProcessingTask` (identifier `<bundle id>.scan.<uuid>`, allowed by `BGTaskSchedulerPermittedIdentifiers` in `Info.plist`), which mirrors the progress in the system UI. Once that task launches, the UIKit one is ended; until then it covers the gap, so leaving the app right after tapping Scan doesn't suspend it. When either one expires, the scan is cancelled, the reason is shown in red, and the scan restarts automatically when the app comes back to the foreground. Cached photos are skipped, so it continues where it stopped. Events are logged to Console.app (category `scan`): `Continued task submitted / launched / expired`, `submit failed`, `Background time ran out`.
 
 ### `ios/PhotoCleaner/Aesthetic.swift`: keeper score
 
@@ -66,9 +66,21 @@ Implements [V2_SPEC.md](V2_SPEC.md) steps 1–3.
 
 Pure logic, no UIKit or PhotoKit. `groupSimilar(items, threshold, window)` walks the date-sorted items and does complete-linkage grouping inside the time window. `suggestedKeeper()` applies the keeper rules (favorite, edited, burst pick, aesthetic score, resolution, date). It compiles on macOS on its own, for quick tests with synthetic vectors.
 
-### `ios/PhotoCleaner/ScanView.swift`: v2 UI
+### `ios/PhotoCleaner/Decisions.swift`: v3 review state
 
-One `List`: settings (date range, threshold slider 0.70–1.00, time window stepper 1–60 min), the Scan button or progress bar, then the summary and one section per group. Threshold and window are stored with `@AppStorage`. Changing them reruns `groupSimilar` on the cached items (debounced, off the main thread) without rescanning. Tapping a thumbnail toggles keep/delete. Nothing is deleted (v3). File sizes in the summary come from `PHAssetResource`'s `fileSize`, which isn't public API.
+Pure logic plus file I/O, no UI. A keep/delete mark (or none = follow the suggestion) and a `reviewed` flag **per photo**, so decisions survive regrouping. A group is done when all its members are reviewed. The basket is every reviewed photo marked delete. Saved to `Application Support/decisions.plist` on every change. `ScanItem.isProtected` (favorite, edited, in a user album) photos are suggested *keep*. Compiles on macOS with `Grouping.swift` for quick tests.
+
+### `ios/PhotoCleaner/ScanView.swift`: scan and review list
+
+One `List`: settings (date range, threshold slider 0.70–1.00, time window stepper 1–60 min), the Scan button or progress bar, then one section per group. Threshold and window are stored with `@AppStorage`. Changing them reruns `groupSimilar` on the cached items (debounced, off the main thread) without rescanning. Groups to review show their marks (at most 4 tiles, the last one "+N" for bigger groups, shrunk with `ViewThatFits` so the row never scrolls and swipes always work) and a ✓ button (swipe right = accept, swipe left = keep all). Done groups shrink to one line, and tapping that line expands them back to a full row (`expanded`, UI-only). Tapping a thumbnail opens `GroupDetailView`. A bar pinned at the bottom opens `BasketView`. File sizes come from `PHAssetResource`'s `fileSize`, which isn't public API. After each scan, decisions for photos that no longer exist are dropped.
+
+### `ios/PhotoCleaner/GroupDetailView.swift`: v3 large view
+
+Full-screen cover. A vertical `ScrollView` with `.scrollTargetBehavior(.paging)` and one `GroupPage` per group (`containerRelativeFrame(.vertical)`, position bound with `scrollPosition(id:)`), so swipe up/down changes group. Each page has a page `TabView` over the group's photos, each a `UIScrollView` wrapped for pinch and double-tap zoom (at 1× it doesn't scroll, so paging still works). Its `layoutSubviews` fits the image view to the bounds while not zoomed: `UIImageView(image:)` alone keeps the image's own 2048 pt size, which showed photos zoomed in. Images load at 2048 px with network access, for iCloud-only photos. A Keep/Delete segmented control and a "Keep only this" button change the shown photo's mark. Filmstrip taps only select the photo. Confirm and Keep all scroll to the next group still to review, or close the view if there's none.
+
+### `ios/PhotoCleaner/BasketView.swift`: v3 basket and delete
+
+Snapshot of the basket when opened (so photos you take out stay visible), by day. One `PHAssetChangeRequest.deleteAssets` call in `performChanges` for the whole basket, so iOS asks once. `PHPhotosError.userCancelled` is not an error. **Clear** removes the basket photos' decisions (no deletion), so their groups are to review again. On success the deleted IDs leave the decisions and the scan results (`LibraryScanner.remove`).
 
 `PhotoCleanerApp.swift` shows two tabs: **Scan** (v2) and **Compare** (v1).
 
@@ -96,7 +108,7 @@ The `.xcodeproj` is generated by [XcodeGen](https://github.com/yonaskolb/XcodeGe
 - **Native SwiftUI + Core ML rather than a web app.** The end goal is a photo cleaner, which needs PhotoKit to read the whole library and delete photos. A web app can do neither.
 - **DINOv2-small @ 224.** 22M parameters, a 41 MB model, and about 25–75 ms per pair measured on a Mac. Fast enough to scan thousands of photos on a phone. Larger models or resolutions can be exported with `--model` / `--resolution`, but the app assumes the output names `cls` and `patches`.
 - **fp16 weights.** Halves the size compared with fp32. Scores move by less than 0.003 compared with PyTorch.
-- **Photo-library permission only for the scan.** The Compare tab uses `PhotosPicker`, which needs none. The Scan tab asks for `.readWrite` access when you first tap Scan. Read access would be enough for v2, but v3 needs write access to delete.
+- **Photo-library permission only for the scan.** The Compare tab uses `PhotosPicker`, which needs none. The Scan tab asks for `.readWrite` access when you first tap Scan. v3 needs write access to delete.
 
 ## Verifying changes
 
@@ -117,6 +129,6 @@ The `.xcodeproj` is generated by [XcodeGen](https://github.com/yonaskolb/XcodeGe
 - Only the first frame of Live Photos is used, and videos can't be picked.
 - With a free Apple ID, the installed app expires after 7 days.
 
-## v2
+## v2 and v3
 
-Specified in [V2_SPEC.md](V2_SPEC.md) (library scan, grouping, background scanning).
+Specified in [V2_SPEC.md](V2_SPEC.md) (library scan, grouping, background scanning) and [V3_SPEC.md](V3_SPEC.md) (review and delete).

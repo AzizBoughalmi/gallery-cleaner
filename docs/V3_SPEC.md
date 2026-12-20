@@ -1,6 +1,6 @@
 # v3 spec: review groups and delete photos
 
-Status: **spec**, not implemented.
+Status: **implemented** (`Decisions.swift`, `ScanView.swift`, `GroupDetailView.swift`, `BasketView.swift`), tested on an iPhone.
 
 ## Goal
 
@@ -36,7 +36,7 @@ Decisions are saved in `Application Support/decisions.plist` (`localIdentifier �
 These are never pre-marked *delete*. They are pre-marked *keep* even when they aren't the keeper, so a group can have several pre-marked keepers:
 - favorites (`isFavorite`)
 - edited photos (`hasAdjustments`)
-- photos in an album the user made (`PHAssetCollection.fetchAssetCollectionsContaining(_:with: .album, options:)`, checked only for photos that are in a group)
+- photos in an album the user made (`.album` / `.albumRegular` collections, so not smart or shared albums). The scan lists these albums' photos once per scan.
 
 The user can still mark them *delete* by hand.
 
@@ -49,7 +49,6 @@ Replaces v2's results list. Settings and the scan controls stay on top, as in v2
 ```
 ┌─────────────────────────────────────┐
 │ Scan                  12 / 38 done  │
-│ [ Hide done ]                       │
 │─────────────────────────────────────│
 │ Oct 12, 14:03 · 4 photos            │
 │ ┌──────┐┌────┐┌────┐┌────┐          │
@@ -65,42 +64,42 @@ Replaces v2's results list. Settings and the scan controls stay on top, as in v2
 ```
 
 - **Group order:** newest first, as in v2. Done groups stay where they are, shrunk to one line: "✓ date · N photos · K in basket" or "⊘ date · N photos · kept all".
-- **Group row (to review):** header with date, photo count and lowest similarity. Then the thumbnails, with the effective marks shown on them: the keeper(s) larger (~110 pt) with a "Keep" badge, the others smaller (~72 pt) with a trash badge and dimmed. Scrolls horizontally if it doesn't fit.
+- **Group row (to review):** header with date, photo count and lowest similarity. Then the thumbnails, with the effective marks shown on them: the keeper(s) larger (~110 pt) with a green check, the others smaller (~72 pt) with a trash badge and dimmed. The row **never scrolls sideways**, so the swipe actions work anywhere on it: at most 4 tiles, shrunk if needed to fit the screen. Groups of 5+ photos show 3 photos (kept ones first) and a "+N" tile that opens the large view on the first hidden photo.
 - **Tap a thumbnail:** opens the large view on that photo. Thumbnails never toggle marks on the list, so a tap while scrolling can't change a decision.
 - **✓ button** (or swipe the row right): accepts the group. The row shrinks with a haptic.
 - **Swipe the row left:** Keep all.
-- **Tap a done row:** opens the large view, where the decision can be changed.
-- **Hide done:** a toggle that hides done groups, stored with `@AppStorage`.
+- **Tap a done row:** shows the full row again, with "✓ Done" in its header. This changes no decision: the group stays done and its photos stay in the basket. Its thumbnails open the large view as usual. ✓ or a right swipe collapses it again, and a left swipe keeps all and collapses it. Which rows are expanded isn't saved.
 - **Progress:** "12 / 38 done" in the navigation bar.
 - **Basket bar:** pinned at the bottom whenever the basket isn't empty, with "🗑 Basket: N photos · size ›". Tapping it opens the basket.
 - Changing the threshold or window regroups live as in v2. Decisions are kept because they are stored per photo.
 
 ### 2. Large view of a group
 
-Opens as a full-screen sheet on top of the list.
+Opens as a full-screen sheet on top of the list. It's a vertical pager with **one group per page**, in list order: swipe up for the next group, down for the previous one.
 
 ```
 ┌─────────────────────────────────────┐
-│ ‹ List        Group 5 / 38    ‹  ›  │
+│ ‹ List        Group 5 / 38    ⌃  ⌄  │
 │ ┌─────────────────────────────────┐ │
 │ │                                 │ │
 │ │          large photo            │ │
 │ │                                 │ │
 │ └─────────────────────────────────┘ │
 │ 14:03:12 · 4032×3024 · 3.1 MB · ★   │
-│  [★KEEP] [ 🗑 ] [ 🗑 ] [ 🗑 ]         │
-│                                     │
+│ [✓ Keep | 🗑 Delete] [Keep only this]│
+│  [ ✓ ] [ 🗑 ] [ 🗑 ] [ 🗑 ]           │
 │  [ Keep all ]   [ Confirm: delete 3 ]│
 └─────────────────────────────────────┘
 ```
 
 - **Large photo:** loaded at screen size (`isNetworkAccessAllowed = true`, with a spinner while it downloads from iCloud). Pinch and double-tap to zoom. Swipe sideways to move between the group's photos.
 - **Info line** for the current photo: time (to the second), resolution, file size, and badges for favorite, edited, burst pick, in album, video, and "Suggested" on the suggested keeper.
-- **Filmstrip:** all photos of the group with their marks. Tapping a thumbnail shows it large. Tapping the current photo's thumbnail again toggles keep/delete. Long-pressing a thumbnail makes it the only keeper and marks the others *delete* (protected photos stay *keep*).
-- **‹ › in the navigation bar:** go to the previous or next group in list order, whether it's done or not. Unconfirmed changes are kept as described in § Decisions.
-- **Confirm: delete N:** accepts the group and returns to the list, scrolled to that group. If every photo is marked *delete*, the button becomes "Delete all N" in red, and tapping it asks for confirmation first.
-- **Keep all:** marks the group "kept all" and returns to the list.
-- **‹ List:** returns to the list without confirming.
+- **Mark of the photo shown:** a Keep / Delete segmented control, and **Keep only this**, which keeps the photo shown and marks the others *delete* (protected photos stay *keep*). Explicit controls rather than hidden gestures (an earlier tap-again / long-press version didn't work on the phone).
+- **Filmstrip:** all photos of the group with their marks. Tapping a thumbnail shows it large.
+- **Swipe up / down, or ⌃ ⌄ in the navigation bar:** the next or previous group in list order, whether it's done or not. Unconfirmed changes are kept as described in § Decisions.
+- **Confirm: delete N:** accepts the group and moves to the **next group still to review** below it. If there's none, it returns to the list, scrolled to that group. If every photo is marked *delete*, the button becomes "Delete all N" in red, and tapping it asks for confirmation first.
+- **Keep all:** marks the group "kept all" and moves on the same way.
+- **‹ List:** returns to the list without confirming, scrolled to the group on screen.
 - **Videos:** the poster frame is shown with a "Video · 0:12" badge. Playback is out of scope.
 
 ### 3. Basket
@@ -112,9 +111,9 @@ Opened from the basket bar.
 │ ‹ Scan          Basket              │
 │ 87 photos · 512 MB                  │
 │─────────────────────────────────────│
-│ Oct 12, 14:03                       │
+│ Sunday, October 12, 2026            │
 │ [🗑][🗑][🗑]                           │
-│ Oct 11, 09:20                       │
+│ Saturday, October 11, 2026          │
 │ [🗑][🗑]                              │
 │ …                                   │
 │─────────────────────────────────────│
@@ -125,7 +124,8 @@ Opened from the basket bar.
 └─────────────────────────────────────┘
 ```
 
-- A grid of the basket's photos, grouped by group (date header). Tapping a photo removes it from the basket (marks it *keep*), and tapping again puts it back. Long-press shows it large.
+- A grid of the basket's photos, by day (newest first). The basket can hold photos that aren't in a group any more (after a regroup), so it doesn't use groups. Tapping a photo removes it from the basket (marks it *keep*), and tapping again puts it back. Long-press shows it large.
+- **Clear** (top right) undoes the delete choices, after a confirmation. No photo is deleted. The basket photos' decisions are forgotten, so they follow the suggestion again and their groups go back to to review. Photos already taken out of the basket keep their *keep* mark. Then it returns to the list.
 - The **Delete** button makes one call (see § Deleting). iOS shows its own confirmation.
 - **On success:** a screen says "87 photos moved to Recently Deleted. To free 512 MB now, empty Recently Deleted in the Photos app." It has a single **Done** button that returns to the list. The deleted photos are removed from the scan results and the groups are regrouped. Groups left with one photo disappear.
 - **If the user cancels the iOS confirmation:** nothing changes and the basket stays as it is.
@@ -143,7 +143,7 @@ try await PHPhotoLibrary.shared().performChanges {
 - **One call for the whole basket**, so iOS shows one confirmation. Photos go to Recently Deleted. The app can't empty it.
 - The assets are re-fetched just before deleting. Photos that no longer exist (deleted elsewhere) are dropped from the basket silently.
 - If the user cancelled (`PHPhotosError.userCancelled`), this isn't an error.
-- After success, remove the deleted IDs from the decisions file and from the embedding cache.
+- After success, remove the deleted IDs from the decisions file and from the scan results. The embedding cache drops them at the end of the next scan, as for any photo deleted outside the app.
 - With **limited** photo access, only the allowed photos can be deleted. That isn't an issue because only they are scanned.
 - The size shown is the sum of `fileSize` over the photos' resources, as in v2's summary. It's the space freed once Recently Deleted is emptied (and, with iCloud Photos and "Optimize iPhone Storage", mostly iCloud space rather than phone space).
 
@@ -152,13 +152,12 @@ try await PHPhotoLibrary.shared().performChanges {
 | File | Change |
 |---|---|
 | `Decisions.swift` (new) | The per-photo store: load, save, effective mark, accept, keep all, basket, prune. Pure logic plus file I/O, no UI. |
-| `Grouping.swift` | `ScanItem` gains `isInUserAlbum`. Protected photos are pre-marked *keep* (in `Decisions`, not in `suggestedKeeper`). |
-| `LibraryScanner.swift` | Fills `isInUserAlbum` for photos that end up in a group. Removes items after a delete. |
-| `ScanView.swift` | New group rows, done rows, swipe actions, Hide done, progress, basket bar. Replaces the `toDelete` set with `Decisions`. |
+| `Grouping.swift` | `ScanItem` gains `isInUserAlbum` and `isProtected`. Protected photos are pre-marked *keep* (in `Decisions`, not in `suggestedKeeper`). |
+| `LibraryScanner.swift` | Fills `isInUserAlbum`. `remove(_:)` drops deleted photos from the results. `existingAssetIDs(_:)` is shared by the cache and decision pruning. |
+| `ScanView.swift` | New group rows, done rows (collapse/expand), swipe actions, progress, basket bar. Replaces the `toDelete` set with `Decisions`. |
 | `GroupDetailView.swift` (new) | The large view. |
 | `BasketView.swift` (new) | The basket and the delete call. |
 
-Then update `README.md`, `docs/TECHNICAL.md` and the v2 spec's "Out of scope" pointer, and run `cd ios && xcodegen`.
 
 ## Out of scope for v3
 

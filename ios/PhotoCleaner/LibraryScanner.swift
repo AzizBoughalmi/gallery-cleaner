@@ -46,6 +46,12 @@ final class LibraryScanner: ObservableObject {
         if interrupted { start(range: lastRange) }
     }
 
+    /// Drops deleted photos from the results, so the groups update without a rescan.
+    func remove(_ ids: Set<String>) {
+        items.removeAll { ids.contains($0.id) }
+        scanID += 1
+    }
+
     private func run(range: ClosedRange<Date>?) async {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard status == .authorized || status == .limited else {
@@ -179,6 +185,7 @@ private func scanLibrary(range: ClosedRange<Date>?, report: (ScanProgress) -> Vo
     let assets = fetch.objects(at: IndexSet(integersIn: 0..<fetch.count))
 
     let cache = EmbeddingCache()
+    let inAlbums = photosInUserAlbums()
     let toEmbed = assets.filter { cache.entry(for: $0) == nil }.count
     var embedded = 0, skipped = 0
     var items: [ScanItem] = []
@@ -207,6 +214,7 @@ private func scanLibrary(range: ClosedRange<Date>?, report: (ScanProgress) -> Vo
                 isFavorite: asset.isFavorite,
                 isEdited: asset.hasAdjustments,
                 isBurstPick: asset.burstSelectionTypes.contains(.userPick),
+                isInUserAlbum: inAlbums.contains(asset.localIdentifier),
                 pixels: asset.pixelWidth * asset.pixelHeight))
         }
 
@@ -231,6 +239,26 @@ func allAssetsOptions() -> PHFetchOptions {
     options.includeHiddenAssets = true
     options.includeAllBurstAssets = true
     return options
+}
+
+/// The IDs among `ids` that still exist in the library.
+func existingAssetIDs(_ ids: [String]) -> Set<String> {
+    var found = Set<String>()
+    PHAsset.fetchAssets(withLocalIdentifiers: ids, options: allAssetsOptions()).enumerateObjects { asset, _, _ in
+        found.insert(asset.localIdentifier)
+    }
+    return found
+}
+
+/// Photos in albums the user made (not smart albums or shared albums). Protected from pre-marking in v3.
+private func photosInUserAlbums() -> Set<String> {
+    var ids = Set<String>()
+    PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil).enumerateObjects { album, _, _ in
+        PHAsset.fetchAssets(in: album, options: allAssetsOptions()).enumerateObjects { asset, _, _ in
+            ids.insert(asset.localIdentifier)
+        }
+    }
+    return ids
 }
 
 /// Local ~224px thumbnail (works for iCloud-only photos); network only as a fallback. Videos give their poster frame.
@@ -300,9 +328,7 @@ private final class EmbeddingCache {
 
     /// Drops entries for photos that no longer exist in the library.
     func prune() {
-        let existing = PHAsset.fetchAssets(withLocalIdentifiers: Array(entries.keys), options: allAssetsOptions())
-        var keep = Set<String>()
-        existing.enumerateObjects { asset, _, _ in keep.insert(asset.localIdentifier) }
+        let keep = existingAssetIDs(Array(entries.keys))
         entries = entries.filter { keep.contains($0.key) }
     }
 

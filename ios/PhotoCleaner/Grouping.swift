@@ -12,7 +12,11 @@ struct ScanItem {
     let isFavorite: Bool
     let isEdited: Bool
     let isBurstPick: Bool    // the frame the user picked in a burst
+    let isInUserAlbum: Bool  // in an album the user made
     let pixels: Int          // pixelWidth * pixelHeight
+
+    /// Never pre-marked for deletion (v3), even when it isn't the suggested keeper.
+    var isProtected: Bool { isFavorite || isEdited || isInUserAlbum }
 }
 
 struct PhotoGroup: Identifiable {
