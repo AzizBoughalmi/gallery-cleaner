@@ -9,9 +9,9 @@ Experimental tool: upload two images, get DINOv2 similarity scores plus patch-le
 .venv/bin/pip install -r requirements.txt
 ```
 
-Always use `.venv/bin/python` (Python 3.14, torch with MPS on Apple Silicon). Not a git repo, no test suite.
+Always use `.venv/bin/python` (Python 3.14, torch with MPS on Apple Silicon). Git repo (public on GitHub as `gallery-cleaner`), no test suite.
 
-**Goal:** an on-device iPhone photo cleaner (v1 = pick two photos and compare, done; v2 = scan and group, implemented per `docs/V2_SPEC.md`, untested on a device; v3 = delete, spec TBD). The Python app is the prototype/reference. See `README.md` and `docs/TECHNICAL.md`.
+**Goal:** an on-device iPhone photo cleaner (v1 = pick two photos and compare, done; v2 = scan and group, per `docs/V2_SPEC.md`; v3 = review and delete, per `docs/V3_SPEC.md`; tested on an iPhone). The Python app is the prototype/reference. See `README.md` and `docs/TECHNICAL.md`.
 
 ## iPhone app
 

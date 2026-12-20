@@ -1,6 +1,6 @@
 # v2 spec: scan the library and group similar photos
 
-Status: **implemented** (`ios/PhotoCleaner/LibraryScanner.swift`, `Grouping.swift`, `ScanView.swift`), not yet tested on a device.
+Status: **implemented** (`ios/PhotoCleaner/LibraryScanner.swift`, `Grouping.swift`, `ScanView.swift`), tested on an iPhone.
 
 ## Goal
 
@@ -91,9 +91,9 @@ In each group, one photo is suggested as the keeper. Rules, in order:
 5. Highest resolution (`pixelWidth × pixelHeight`).
 6. Most recent.
 
-The aesthetic score comes from [`grantmwilkinson/dinov2-small-mlphead-aesthetic`](https://huggingface.co/grantmwilkinson/dinov2-small-mlphead-aesthetic), an MLP (384→256→1, 400 KB) trained on the frozen dinov2-small CLS token. It reuses the CLS the scan already computes, so it costs nothing extra. **This is the user's choice** (2026-10-20), made after looking at the results of [`explo/dinov2_aesthetic`](../explo/dinov2_aesthetic/), even though it agrees with sharpness or TOPIQ only a bit more often than chance and favours some content (landscapes) over other (people indoors). It replaced the variance of the Laplacian (sharpness), which is no longer computed. The score has no fixed scale: only compare photos with each other.
+The aesthetic score comes from [`grantmwilkinson/dinov2-small-mlphead-aesthetic`](https://huggingface.co/grantmwilkinson/dinov2-small-mlphead-aesthetic), an MLP (384→256→1, 400 KB) trained on the frozen dinov2-small CLS token. It reuses the CLS the scan already computes, so it costs nothing extra. It was chosen (2026-10-20) after looking at the results of [`explo/dinov2_aesthetic`](../explo/dinov2_aesthetic/), even though it agrees with sharpness or TOPIQ only a bit more often than chance and favours some content (landscapes) over other (people indoors). It replaced the variance of the Laplacian (sharpness), which is no longer computed. The score has no fixed scale: only compare photos with each other.
 
-The other photos in the group are pre-selected as "to delete". The user can change the keeper or keep several. Selection is only stored here. Deleting is v3.
+The other photos in the group are pre-selected as "to delete". The user can change the keeper or keep several. Reviewing and deleting: see [V3_SPEC.md](V3_SPEC.md).
 
 ## Scan UX
 
@@ -124,6 +124,6 @@ The defaults (0.90, 10 min) were chosen by the user. Optionally, a scan mode in 
 
 ## Out of scope for v2
 
-- Deleting photos (v3). It will use `PHAssetChangeRequest.deleteAssets`: iOS always shows its own confirmation, and photos go to Recently Deleted.
+- Deleting photos: see [V3_SPEC.md](V3_SPEC.md).
 - Detecting duplicates taken far apart in time (e.g. the same image saved twice months apart). Could be added later as a second pass over all pairs with a very high threshold.
 - Videos compared on their content (v2 only uses the poster frame).

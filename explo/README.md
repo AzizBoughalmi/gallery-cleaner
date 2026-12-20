@@ -10,4 +10,4 @@ Each explo is a folder with:
 | Explo | Question | Status |
 |---|---|---|
 | [topiq_iaa](topiq_iaa/) | Can TOPIQ-IAA pick the photo to keep in a group of similar shots, better than Laplacian sharpness? | Running, no conclusion yet |
-| [dinov2_aesthetic](dinov2_aesthetic/) | Can a tiny aesthetic head on our DINOv2 CLS embedding pick the keeper, for free? | Decided: **yes**, the user chose it to suggest the keeper in the app |
+| [dinov2_aesthetic](dinov2_aesthetic/) | Can a tiny aesthetic head on our DINOv2 CLS embedding pick the keeper, for free? | Decided: **yes**, used to suggest the keeper in the app |
